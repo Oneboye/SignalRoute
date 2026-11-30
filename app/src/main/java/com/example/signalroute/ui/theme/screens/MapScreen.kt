@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavHostController
+import com.example.signalroute.BuildConfig
 import com.example.signalroute.viewmodel.IncidentViewModel
 import org.osmdroid.api.IMapController
 import org.osmdroid.config.Configuration
@@ -31,21 +32,25 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
-// Source CartoDB Voyager (moderne, fluide et sans blocage 403)
-val sourceCarto = object : OnlineTileSourceBase(
-    "CartoDB",
-    0, 20, 256, ".png",
-    arrayOf(
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-        "https://c.basemaps.cartocdn.com/rastertiles/voyager/"
-    )
-) {
-    override fun getTileURLString(pMapTileIndex: Long): String {
-        return baseUrl +
-                MapTileIndex.getZoom(pMapTileIndex) + "/" +
-                MapTileIndex.getX(pMapTileIndex) + "/" +
-                MapTileIndex.getY(pMapTileIndex) + mImageFilenameEnding
+fun createStadiaTileSource(
+    apiKey: String,
+    style: String = "alidade_smooth"
+): OnlineTileSourceBase {
+    return object : OnlineTileSourceBase(
+        "Stadia_$style",
+        0, 20, 256, ".png",
+        arrayOf("https://tiles.stadiamaps.com/tiles/$style/")
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String {
+            val z = MapTileIndex.getZoom(pMapTileIndex)
+            val x = MapTileIndex.getX(pMapTileIndex)
+            val y = MapTileIndex.getY(pMapTileIndex)
+            return if (apiKey.isNotBlank()) {
+                "$baseUrl$z/$x/$y$mImageFilenameEnding?api_key=$apiKey"
+            } else {
+                "$baseUrl$z/$x/$y$mImageFilenameEnding"
+            }
+        }
     }
 }
 
@@ -93,8 +98,7 @@ fun MapScreen(
     )
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize()
     ) {
         Box(
             modifier = Modifier
@@ -110,17 +114,29 @@ fun MapScreen(
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
-                            Configuration.getInstance().load(ctx, PreferenceManager.getDefaultSharedPreferences(ctx))
+                            Configuration.getInstance().load(
+                                ctx,
+                                PreferenceManager.getDefaultSharedPreferences(ctx)
+                            )
                             Configuration.getInstance().userAgentValue = ctx.packageName
                             MapView(ctx).apply {
-                                setTileSource(sourceCarto)
+                                val stadiaKey = BuildConfig.STADIA_API_KEY.trim()
+                                setTileSource(createStadiaTileSource(stadiaKey))
                                 setMultiTouchControls(true)
                                 controller.setZoom(14.0)
                                 controller.setCenter(kaolackPoint)
                                 mapViewController = controller
 
-                                if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                                    val locationOverlay = MyLocationNewOverlay(GpsMyLocationProvider(ctx), this).apply {
+                                if (
+                                    ContextCompat.checkSelfPermission(
+                                        ctx,
+                                        Manifest.permission.ACCESS_FINE_LOCATION
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    val locationOverlay = MyLocationNewOverlay(
+                                        GpsMyLocationProvider(ctx),
+                                        this
+                                    ).apply {
                                         enableMyLocation()
                                     }
                                     overlays.add(locationOverlay)
@@ -147,7 +163,6 @@ fun MapScreen(
                         }
                     )
 
-                    // Colonne pour empiler les deux boutons flottants en bas à droite de la carte
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
