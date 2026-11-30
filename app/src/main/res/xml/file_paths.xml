@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Correspond au dossier cache de l'application -->
+    <cache-path name="shared_images" path="." />
+
+    <!-- Correspond aux fichiers du stockage externe de l'application (dossier Pictures ou autre) -->
+    <external-files-path name="images" path="." />
+</paths>
